@@ -1,0 +1,4 @@
+interface:
+  display_name: "探索需求"
+  short_description: "通过对话澄清目标和范围，核实关键假设，找出容易遗漏的边界情况"
+  default_prompt: "用 $explore 和我一起梳理这个想法，弄清要解决的问题和第一版的范围。"
