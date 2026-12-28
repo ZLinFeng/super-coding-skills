@@ -1,0 +1,4 @@
+interface:
+  display_name: "用自己的话复述"
+policy:
+  allow_implicit_invocation: false
