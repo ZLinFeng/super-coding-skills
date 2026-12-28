@@ -1,0 +1,4 @@
+interface:
+  display_name: "如何工作"
+policy:
+  allow_implicit_invocation: false

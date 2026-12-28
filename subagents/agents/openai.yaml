@@ -1,0 +1,3 @@
+interface:
+  display_name: "子代理委派"
+  short_description: "在 Codex 和 DeepSeek Harness 中分派任务、收集结果并核验交付物"

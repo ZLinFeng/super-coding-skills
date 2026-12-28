@@ -1,0 +1,4 @@
+interface:
+  display_name: "只读调查"
+  short_description: "追踪相关源码，解释实现与设计动机，或比较备选方案并给出有依据的建议"
+  default_prompt: "用 $investigation 只读调查这个问题，结合源码给出有出处的解释或建议。"
