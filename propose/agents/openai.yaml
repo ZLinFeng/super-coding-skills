@@ -1,0 +1,4 @@
+interface:
+  display_name: "制定变更提案"
+  short_description: "将需求写成变更计划，按可验收的行为纵向拆票，再逐票制定任务和验证方式"
+  default_prompt: "用 $propose 为这项需求写变更提案，先按可独立验收的行为划分 ticket，再逐票列出任务和验证方式。"

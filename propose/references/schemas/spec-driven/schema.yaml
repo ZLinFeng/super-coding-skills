@@ -1,0 +1,52 @@
+{
+  "name": "spec-driven",
+  "version": 1,
+  "description": "根据增量规格与技术设计，先按可独立验收的行为纵向拆票，再逐票拆分实施任务。",
+  "artifacts": [
+    {
+      "id": "proposal",
+      "generates": "proposal.md",
+      "description": "变更动机、范围、能力清单和影响",
+      "template": "proposal.md",
+      "requires": [],
+      "instruction": "先核对已有主规格和实际行为。用一两句话说明为什么现在要改，列出新增、修改、移除的行为，以 **BREAKING** 标记不兼容变化。按可长期维护的系统能力分组，已有能力沿用完整路径。说明对代码、接口、依赖及其他系统的影响。只有没有任何行为变化时才能用 skip_specs，清空两组能力。"
+    },
+    {
+      "id": "specs",
+      "generates": "specs/**/*.md",
+      "description": "每项能力一份增量规格",
+      "template": "spec.md",
+      "requires": ["proposal"],
+      "instruction": "按提案的能力路径逐个编写增量。只有新能力写 Purpose。按需求选择 ADDED、MODIFIED、REMOVED、RENAMED。修改时保留原需求标题及仍适用的全部场景。用 SHALL 或 MUST 定义可观察行为，用 WHEN 或 GIVEN 和 THEN 写出可验证的正常、异常及兼容场景。不要把实现细节写入规格。"
+    },
+    {
+      "id": "design",
+      "generates": "design.md",
+      "description": "技术方案与取舍，简单变更可省略",
+      "template": "design.md",
+      "requires": ["proposal"],
+      "instruction": "遇到跨模块改动、新架构或依赖、重要数据模型变化、安全、性能、迁移风险或其他关键技术选择时编写。说明约束、目标、非目标、方案理由、替代方案、风险与缓解措施。按需补充迁移和回滚计划。任何会改变行为、方案或拆分的疑问都应先解决，只有可推迟的问题才放入 Open Questions。"
+    },
+    {
+      "id": "tickets",
+      "generates": "tickets/*.md",
+      "description": "按交付行为纵向拆分，每个 ticket 一个文件",
+      "template": "ticket.md",
+      "requires": ["specs", "design"],
+      "instruction": "从具体场景出发，每张票只交付一个可独立演示或验证的结果，贯穿实现该结果所需的各层，控制在一次独立工作会话内。按真实阻塞关系排序，在 tickets/NN-slug.md 写明交付行为、直接前置票号和可判定的验收条件。不要按数据库、接口、界面、测试分票。对跨全库的机械迁移，按兼容扩展、分批迁移、移除旧实现拆票。"
+    },
+    {
+      "id": "tasks",
+      "generates": "tasks.md",
+      "description": "每张 ticket 对应一个编号任务组",
+      "template": "tasks.md",
+      "requires": ["tickets"],
+      "instruction": "逐票读取验收条件，用票号的数值和原题生成同名任务组。每组按实施依赖拆成可执行的 X.Y 复选项，每项写明具体改动和验证方法。把必要的测试、文档和接通各层的工作留在该票内。每条验收条件都要有任务验证，归档前的集成验证也要有对应任务。末尾 Workflow follow-up 普通列表只记录归档和归档后的事项。"
+    }
+  ],
+  "apply": {
+    "requires": ["tasks"],
+    "tracks": "tasks.md",
+    "instruction": "实施时只选前置票均已完成的票，按任务组执行并核对该票的验收条件。仅在 tasks.md 勾选已验证的任务。"
+  }
+}
