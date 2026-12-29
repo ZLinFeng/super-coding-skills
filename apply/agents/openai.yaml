@@ -1,0 +1,4 @@
+interface:
+  display_name: "实施变更"
+  short_description: "每项任务交给独立 Worker，主代理核验证据、运行整票端到端测试并更新进度"
+  default_prompt: "用 $apply 继续实施当前变更，每项任务派一个不继承对话的新 Worker，主代理核验证据并完成整票验收后更新进度。"

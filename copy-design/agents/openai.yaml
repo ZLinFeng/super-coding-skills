@@ -1,0 +1,4 @@
+interface:
+  display_name: "提取网站设计系统"
+  short_description: "对照同站页面提炼设计规律与组件变体，生成并校验 DESIGN.md"
+  default_prompt: "用 $copy-design 分析这个网站，比较不同页面中相同角色的样式与交互，区分共用规则、变体和例外，输出 Google 格式 DESIGN.md。校验格式与跨页参数，说明证据范围。"

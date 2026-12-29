@@ -83,20 +83,48 @@ function create(dir: string, skipSpecs: boolean, noDesign: boolean) {
 }
 
 // 每次只切分一个父章节，保留下级标题和正文供下一层检查。
-function sections(text: string, level: number) {
+function sections(text: string, level: number, keepIndent = false) {
   const headings = [...text.matchAll(new RegExp('^#{' + level + '} +(.+)$', 'gm'))]
-  return headings.map((match, i) => ({
-    title: match[1].trim(),
-    body: text.slice(match.index + match[0].length, headings[i + 1]?.index).trim(),
-  }))
+  return headings.map((match, i) => {
+    const body = text.slice(match.index + match[0].length, headings[i + 1]?.index)
+    return { title: match[1].trim(), body: keepIndent ? body : body.trim() }
+  })
+}
+
+function readMarkdown(path: string) {
+  return readFileSync(checked(path), 'utf8').replaceAll('\r\n', '\n')
+}
+
+// 校验与补组只读取任务结构。证据和旧日志可以包含标题、复选框或 HTML 注释。
+function taskStructure(path: string) {
+  const lines: string[] = []
+  let fence = ''
+  for (const line of readMarkdown(path).split('\n')) {
+    const marker = /^(`{3,}|~{3,})(.*)$/.exec(line.trim())
+    if (fence) {
+      // 同类且不短于起始围栏的独立标记才会闭合。
+      if (marker && marker[1].startsWith(fence) && !marker[2]) fence = ''
+      continue
+    }
+    if (marker && (marker[1][0] === '~' || !marker[2].includes('`'))) {
+      fence = marker[1]
+      continue
+    }
+    if (/^  - \*\*(?:任务验证|票 \d{2,} 验收)\*\*[ \t]+/.test(line)) continue
+    lines.push(line)
+  }
+  assert(!fence, path + ' 代码围栏未闭合，请先检查日志和后续任务')
+  return lines.join('\n')
 }
 
 function document(path: string, title: string, required: string[] = []) {
-  const text = readFileSync(checked(path), 'utf8').replaceAll('\r\n', '\n').trim()
+  const isTasks = title === 'Tasks'
+  const text = (isTasks ? taskStructure(path) : readMarkdown(path)).trim()
   assert(text.startsWith('# ' + title + '\n'), path + ' 缺少标题 # ' + title)
   assert(!text.includes('<!--'), path + ' 仍有模板注释，请填完并移除')
-  if (title === 'Tasks') assert(/^# Tasks\n\s*## /.test(text), path + ' 请将所有任务写在对应票的任务组内')
-  const parts = sections(text, 2)
+  if (isTasks) assert(/^# Tasks\n\s*## /.test(text), path + ' 请将所有任务写在对应票的任务组内')
+  // 保留组内首行的缩进，避免把嵌套复选框识别为顶层任务。
+  const parts = sections(text, 2, isTasks)
   for (const [i, name] of required.entries()) {
     assert(parts[i]?.title === name && parts[i].body, path + ' 请按模板填写 ## ' + name)
   }
@@ -239,7 +267,7 @@ function readTickets(dir: string): Ticket[] {
   const files = ticketFiles(dir)
   assert(files.length, '请先按可独立验收的结果创建 ticket，再拆分任务')
   return files.map(({ id, path }) => {
-    const text = readFileSync(checked(path), 'utf8').replaceAll('\r\n', '\n').trim()
+    const text = readMarkdown(path).trim()
     assert(!text.includes('<!--'), path + ' 仍有未填的模板注释')
     const [header, ...lines] = text.split('\n').filter(line => line.trim())
     const title = header?.match(/^# (\d+): +(.+)$/)
@@ -265,8 +293,8 @@ function generateTasks(dir: string, tickets: Ticket[]) {
   const current = lstatSync(path, { throwIfNoEntry: false })
   if (current) {
     assert(current.isFile(), '路径不是文件 ' + path)
+    const existing = sections(taskStructure(path), 2)
     console.log('保留 ' + path + '。以下缺少的任务组可手动补入，已有内容及进度未改动。')
-    const existing = sections(readFileSync(path, 'utf8'), 2)
     for (const [i, group] of groups.entries()) {
       if (!existing.some(s => s.title.startsWith(tickets[i].number + '. '))) console.log('\n' + group)
     }

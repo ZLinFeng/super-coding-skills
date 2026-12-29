@@ -45,8 +45,17 @@ function project(t: TestContext) {
     assert.ifError(result.error)
     assert.notEqual(result.status, null)
     assert.equal(result.status === 0, ok, result.stderr || result.stdout || command)
+    return result.stdout
   }
   return { cwd, change, run }
+}
+
+function reportProject(t: TestContext) {
+  const { change, run } = project(t)
+  run(true, 'new', 'update-report', '--no-design', '--skip-specs')
+  writeFileSync(join(change, 'proposal.md'), proposal())
+  writePlan(change)
+  return { change, run, path: join(change, 'tasks.md') }
 }
 
 test('从随脚本分发的本地 schema 读取指令和模板，与项目工作目录无关', t => {
@@ -186,6 +195,7 @@ test('多票按依赖分组，再生成时保留勾选和后续说明', t => {
   const path = join(change, 'tasks.md')
   const generated = readFileSync(path, 'utf8')
   assert.deepEqual(generated.match(/^## .+$/gm), ['## 1. 报表', '## 2. 预览', '## 3. 比对'])
+  assert.doesNotMatch(generated, /\[E\d+\]|@E\d+|\*\*(?:任务验证|票 \d+ 验收)\*\*/)
   for (const id of [1, 2, 3]) assert.ok(generated.includes(`- [ ] ${id}.1 `))
   const complete = [
     tasks.replace('[ ]', '[x]'), '## 2. 预览', '- [ ] 2.1 优化预览，核对预览行数。',
@@ -206,6 +216,77 @@ test('多票按依赖分组，再生成时保留勾选和后续说明', t => {
   run(false, 'validate')
   writeFileSync(first, report.replace(/- 用户可以.*/, ''))
   run(false, 'validate')
+})
+
+test('校验和再生成保留任务证据、整票复验记录及原有勾选', t => {
+  const { change, run, path } = reportProject(t)
+  writeFileSync(join(change, 'tickets/02-preview.md'), ticket('02', '预览', '可预览表格。', '01'))
+  const recorded = [
+    tasks.trimEnd().replace('[ ]', '[x]'),
+    '  - **任务验证** `npm test` 通过，实际输出含 `- [x] 9.9` 和 `## 摘要`。',
+    '  - **任务验证** `grep -F "<!--" report.html` 命中预期注释。',
+    '- [X] 1.2 验收报表导出。',
+    '  - **任务验证** `npm run export` 输出两行。',
+    '  - **票 01 验收** `npm run e2e` 通过，产物含 `<!-- report -->`。',
+    '  - **票 01 验收** 环境缺失，复验受阻。',
+    '## 2. 预览', '- [ ] 2.1 预览表格。',
+    '## Workflow follow-up', '- 归档。', '',
+  ].join('\n').replaceAll('\n', '\r\n')
+  writeFileSync(path, recorded)
+  run(true, 'validate')
+  assert.doesNotMatch(run(true, 'tasks'), /^## /m)
+  assert.equal(readFileSync(path, 'utf8'), recorded)
+})
+
+test('共享运行与复验只属于证据，补组不重写编号、引用或历史结果', t => {
+  const { change, run, path } = reportProject(t)
+  const recorded = [
+    tasks.trimEnd().replace('[ ]', '[x]'),
+    '  - **任务验证** [E001] `npm run api` 失败，越权返回了附件。',
+    '  - **任务验证** @E002 越权返回 403 且无附件，通过。',
+    '- [x] 1.2 验证可见记录并从浏览器导出报表。',
+    '  - **任务验证** [E002] `npm run api` 2/2 通过。可见记录只有 A、B，越权用例通过。',
+    '  - **票 01 验收** [E003] `npm run e2e` 通过。CSV 只有 A、B。@E002 越权无附件。',
+    '## Workflow follow-up', '- 归档。', '',
+  ].join('\n')
+  writeFileSync(path, recorded)
+  run(true, 'validate')
+  writeFileSync(join(change, 'tickets/02-preview.md'), ticket('02', '预览', '可预览表格。', '01'))
+  assert.deepEqual(run(true, 'tasks').match(/^## .+$/gm), ['## 2. 预览'])
+  assert.equal(readFileSync(path, 'utf8'), recorded)
+  run(false, 'validate')
+})
+
+test('日志围栏内的标题不影响分组，也不能掩盖新增票的缺失任务组', t => {
+  const { change, run, path } = reportProject(t)
+  const recorded = tasks + [
+    '  - **任务验证** 历史输出如下。',
+    '  ````markdown', '```', '## 2. 预览', '- [x] 9.1 日志样例', '  ````',
+    '~~~text', '<!-- 示例 -->', '  - [ ] 样例', '~~~', '',
+  ].join('\n')
+  writeFileSync(path, recorded)
+  run(true, 'validate')
+  writeFileSync(join(change, 'tickets/02-preview.md'), ticket('02', '预览', '可预览表格。'))
+  assert.deepEqual(run(true, 'tasks').match(/^## .+$/gm), ['## 2. 预览'])
+  assert.equal(readFileSync(path, 'utf8'), recorded)
+  run(false, 'validate')
+})
+
+test('围栏内的样例不能充当任务，证据也不能掩盖未闭合围栏或非法任务', t => {
+  const { run, path } = reportProject(t)
+  const evidence = tasks + '  - **任务验证** 已核对导出文件。\n'
+  for (const invalid of [
+    '# Tasks\n## 1. 报表\n  - [x] 1.1 组首缩进的复选框\n',
+    '# Tasks\n## 1. 报表\n```text\n- [x] 1.1 日志样例\n```\n',
+    evidence + '~~~text\n日志\n',
+    evidence + '  - [x] 1.2 嵌套复选框\n',
+    evidence + '- [ ] 1.1 重复编号\n',
+    evidence + '- [ ] 1.2 <!-- 待填写 -->\n',
+    evidence + '  - 说明 <!-- 未完成 -->\n',
+  ]) {
+    writeFileSync(path, invalid)
+    run(false, 'validate')
+  }
 })
 
 test('校验拒绝缺票、重复票号、孤立任务组、跨组或重复的任务编号', t => {
