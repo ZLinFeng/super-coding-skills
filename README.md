@@ -91,6 +91,7 @@ done
 
 - **每个任务单独验证。** 主代理为每个任务启动一个不继承对话历史的新 Worker。Worker 先读执行规范，再实现和测试。只有主代理可以更新任务清单，核对并写入证据后才勾选。
 - **每张票都跑端到端测试（E2E）。** 主代理在最终实现上从真实入口操作，逐条核对验收条件并检查相关回归。全部通过后才能勾选末项，放行依赖这张票的后续工作。
+- **界面 E2E 保留关键截图。** 在 `tasks.md` 的整票验收行点击链接即可查看。比如 `[E005]` 的报表页截图保存在 `super-coding/changes/add-report-export/screenshots/E005/download-all.png`。复验保留旧图。截图展示界面状态，CSV 内容仍要打开文件核对。纯 API 或 CLI 测试无需截图。
 - **同一次运行只记录一次。** 首次用 `[E001]` 记录命令和结果，其他任务用 `@E001` 引用并说明各自的预期和实测。重跑使用新编号，保留失败记录。证据缺失或失效的任务需要复验。
 
 完整示例见[两张票如何拆成五个任务](propose/references/vertical-slices.md)和[如何记录测试证据与复验结果](apply/references/report-export.md)。`apply` 不会自动提交、发布或归档。
@@ -115,9 +116,9 @@ node .agents/skills/propose/references/propose.ts validate add-report-export
 
 `validate` 检查规划文件的结构、票据依赖和任务分组。实际功能是否通过验收，要看 `tasks.md` 中对应版本的测试证据。
 
-在**本仓库根目录**运行以下命令，分别测试规划脚本和设计采集工具。后者的浏览器用例需要 Playwright 和 Chromium。
+在**本仓库根目录**运行以下命令，分别测试规划与截图保存脚本、设计采集工具。后者的浏览器用例需要 Playwright 和 Chromium。
 
 ```sh
-node --test propose/references/propose.test.ts
+node --test propose/references/propose.test.ts apply/scripts/save-screenshot.test.mjs
 node --test --test-concurrency=3 copy-design/scripts/*.test.mjs
 ```

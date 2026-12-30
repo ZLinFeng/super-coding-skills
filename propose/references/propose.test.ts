@@ -238,7 +238,7 @@ test('校验和再生成保留任务证据、整票复验记录及原有勾选',
   assert.equal(readFileSync(path, 'utf8'), recorded)
 })
 
-test('共享运行与复验只属于证据，补组不重写编号、引用或历史结果', t => {
+test('补组保留共享运行与复验的编号、引用、截图链接和历史结果', t => {
   const { change, run, path } = reportProject(t)
   const recorded = [
     tasks.trimEnd().replace('[ ]', '[x]'),
@@ -246,7 +246,8 @@ test('共享运行与复验只属于证据，补组不重写编号、引用或�
     '  - **任务验证** @E002 越权返回 403 且无附件，通过。',
     '- [x] 1.2 验证可见记录并从浏览器导出报表。',
     '  - **任务验证** [E002] `npm run api` 2/2 通过。可见记录只有 A、B，越权用例通过。',
-    '  - **票 01 验收** [E003] `npm run e2e` 通过。CSV 只有 A、B。@E002 越权无附件。',
+    '  - **票 01 验收** [E003] `npm run e2e` 失败。[下载出错](screenshots/E003/download-error.png)。',
+    '  - **票 01 验收** [E004] `npm run e2e` 通过。[报表页显示 A、B](screenshots/E004/download-all.png)。CSV 只有 A、B。@E002 越权无附件。',
     '## Workflow follow-up', '- 归档。', '',
   ].join('\n')
   writeFileSync(path, recorded)
